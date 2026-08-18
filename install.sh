@@ -15,10 +15,16 @@
 #   ./install.sh --all     # 安装全部 | Install all
 #   ./install.sh --list    # 列出可用技能 | List available skills
 #
-# 支持的平台 | Supported Platforms:
-#   - macOS (~/Library/Application Support/Claude/skills)
-#   - Linux (~/.config/Claude/skills)
-#   - Windows (Not yet supported)
+# 安装位置 | Install Location:
+#   ~/.claude/skills  (macOS / Linux / Windows via Git Bash)
+#
+# 这是 Claude Code 的个人技能目录，桌面应用的本地会话、终端 CLI 和 IDE
+# 扩展都从这里读取技能。云会话不读取此目录 —— 云会话加载的是你 claude.ai
+# 账户上启用的技能。
+# This is Claude Code's personal skills directory. Desktop local sessions, the
+# terminal CLI, and IDE extensions all read skills from here. Cloud sessions do
+# NOT read this directory -- they load the skills enabled on your claude.ai
+# account instead.
 ################################################################################
 
 set -e
@@ -54,52 +60,34 @@ print_skill() {
     echo -e "${CYAN}  •${NC} $1"
 }
 
-# 检测操作系统并找到 Claude 技能目录 | Detect OS and find Claude skills directory
+# 检测 Claude Code 技能目录 | Detect Claude Code skills directory
 detect_skills_directory() {
     local system_type=$(uname -s)
 
+    # Claude Code 在所有平台上从 ~/.claude/skills 读取个人技能。
+    # Claude Code reads personal skills from ~/.claude/skills on every platform.
+    # 这适用于桌面应用的本地会话、终端 CLI 和 IDE 扩展。
+    # This covers Desktop local sessions, the terminal CLI, and IDE extensions.
+    SKILLS_DIR="$HOME/.claude/skills"
+
     case "$system_type" in
-        Darwin)
-            # macOS
-            SKILLS_DIR="$HOME/Library/Application Support/Claude/skills"
-            OS_TYPE="macOS"
-            ;;
-        Linux)
-            # Linux
-            SKILLS_DIR="$HOME/.config/Claude/skills"
-            OS_TYPE="Linux"
-            ;;
-        MINGW*|MSYS*|CYGWIN*)
-            # Windows (not fully supported yet)
-            print_error "Windows support is not yet implemented"
-            print_info "Please manually copy skill files from 'skills/' directory to:"
-            echo "  %APPDATA%\Claude\skills"
-            exit 1
-            ;;
-        *)
-            print_error "Unknown operating system: $system_type"
-            exit 1
-            ;;
+        Darwin)  OS_TYPE="macOS" ;;
+        Linux)   OS_TYPE="Linux" ;;
+        MINGW*|MSYS*|CYGWIN*) OS_TYPE="Windows" ;;
+        *)       OS_TYPE="$system_type" ;;
     esac
 }
 
-# 检查 Claude 技能目录是否存在 | Check if Claude skills directory exists
+# 确保技能目录存在 | Ensure the skills directory exists
 check_skills_directory() {
+    # ~/.claude/skills 由 Claude Code 按需创建，首次安装时通常还不存在。
+    # 这是已知的规范路径，所以直接创建，无需询问。
+    # ~/.claude/skills is created lazily by Claude Code, so it often does not
+    # exist yet on a first install. It is the known canonical path, so just
+    # create it rather than prompting.
     if [ ! -d "$SKILLS_DIR" ]; then
-        print_warning "Claude skills directory not found at: $SKILLS_DIR"
-        echo ""
-        echo "Claude 可能尚未启动过，或者安装位置不同。"
-        echo "Claude may not have been launched yet, or is installed in a different location."
-        echo ""
-        read -p "是否要创建此目录？| Create this directory? (y/n): " -n 1 -r
-        echo ""
-        if [[ $REPLY =~ ^[Yy]$ ]]; then
-            mkdir -p "$SKILLS_DIR"
-            print_info "Created skills directory: $SKILLS_DIR"
-        else
-            print_error "Cannot proceed without skills directory"
-            exit 1
-        fi
+        mkdir -p "$SKILLS_DIR"
+        print_info "Created skills directory: $SKILLS_DIR"
     fi
 }
 
